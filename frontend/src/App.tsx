@@ -10,6 +10,7 @@ import Friends from "./pages/Friends";
 import FriendDetail from "./pages/FriendDetail";
 import Groups from "./pages/Groups";
 import GroupDetail from "./pages/GroupDetail";
+import SharedStatement from "./pages/SharedStatement";
 
 function AppRoutes() {
   const { user } = useAuth();
@@ -17,6 +18,7 @@ function AppRoutes() {
   return (
     <Routes>
       {/* Public Routes */}
+      <Route path="/shared/:token" element={<SharedStatement />} />
       <Route path="/login" element={user ? <Navigate to="/dashboard" /> : <Login />} />
       <Route path="/signup" element={user ? <Navigate to="/dashboard" /> : <Signup />} />
 

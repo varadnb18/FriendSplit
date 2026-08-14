@@ -11,6 +11,9 @@ import {
   HiOutlineTrendingDown,
   HiOutlineCash,
   HiOutlineClock,
+  HiOutlineShare,
+  HiOutlineLink,
+  HiOutlineCheck,
 } from "react-icons/hi";
 
 interface Transaction {
@@ -49,6 +52,16 @@ export default function FriendDetailPage() {
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [note, setNote] = useState("");
   const [adding, setAdding] = useState(false);
+
+  // Share Modal state
+  const [showShareModal, setShowShareModal] = useState(false);
+  const [shareStartDate, setShareStartDate] = useState(
+    new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  );
+  const [shareEndDate, setShareEndDate] = useState(new Date().toISOString().slice(0, 10));
+  const [generatingLink, setGeneratingLink] = useState(false);
+  const [shareUrl, setShareUrl] = useState("");
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     fetchData();
@@ -119,6 +132,47 @@ export default function FriendDetailPage() {
     }
   };
 
+  const handleGenerateShareLink = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setGeneratingLink(true);
+    try {
+      const res = await api.post("/share/generate", {
+        friendId: id,
+        startDate: shareStartDate,
+        endDate: shareEndDate,
+      });
+      const url = `${window.location.origin}/shared/${res.data.token}`;
+      setShareUrl(url);
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || "Failed to generate link");
+    } finally {
+      setGeneratingLink(false);
+    }
+  };
+
+  const copyToClipboard = () => {
+    navigator.clipboard.writeText(shareUrl);
+    setCopied(true);
+    toast.success("Link copied!");
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const shareViaWeb = async () => {
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: "FriendSplit Statement",
+          text: `Here is our FriendSplit statement for ${friend?.name}`,
+          url: shareUrl,
+        });
+      } catch (err) {
+        console.log("Error sharing", err);
+      }
+    } else {
+      copyToClipboard();
+    }
+  };
+
   const formatDate = (dateStr: string) => {
     const d = new Date(dateStr);
     return d.toLocaleDateString("en-IN", {
@@ -171,9 +225,14 @@ export default function FriendDetailPage() {
             </p>
           </div>
         </div>
-        <button className="btn btn-primary" onClick={() => setShowModal(true)} id="add-transaction-btn">
-          <HiOutlinePlus /> Add Transaction
-        </button>
+        <div style={{ display: "flex", gap: "var(--space-sm)", flexWrap: "wrap", justifyContent: "flex-end" }}>
+          <button className="btn btn-secondary" onClick={() => { setShowShareModal(true); setShareUrl(""); }} title="Share Statement">
+            <HiOutlineShare /> Share
+          </button>
+          <button className="btn btn-primary" onClick={() => setShowModal(true)} id="add-transaction-btn">
+            <HiOutlinePlus /> Add
+          </button>
+        </div>
       </div>
 
       {/* Summary Cards */}
@@ -381,6 +440,81 @@ export default function FriendDetailPage() {
                 {adding ? "Adding..." : "Add Transaction"}
               </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Share Modal */}
+      {showShareModal && (
+        <div className="modal-overlay" onClick={() => setShowShareModal(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2>Share Statement</h2>
+              <button className="modal-close" onClick={() => setShowShareModal(false)}>
+                <HiOutlineX size={20} />
+              </button>
+            </div>
+            
+            {!shareUrl ? (
+              <form onSubmit={handleGenerateShareLink}>
+                <p style={{ marginBottom: "var(--space-md)", color: "var(--text-secondary)", fontSize: "var(--font-size-sm)" }}>
+                  Generate a secure, read-only link to share transaction history with {friend?.name}.
+                </p>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "var(--space-md)", marginBottom: "var(--space-md)" }}>
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label className="form-label">From Date</label>
+                    <input
+                      type="date"
+                      className="form-input"
+                      value={shareStartDate}
+                      onChange={(e) => setShareStartDate(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label className="form-label">To Date</label>
+                    <input
+                      type="date"
+                      className="form-input"
+                      value={shareEndDate}
+                      onChange={(e) => setShareEndDate(e.target.value)}
+                      required
+                    />
+                  </div>
+                </div>
+                <button
+                  type="submit"
+                  className="btn btn-primary btn-full"
+                  disabled={generatingLink}
+                >
+                  <HiOutlineLink /> {generatingLink ? "Generating..." : "Generate Link"}
+                </button>
+              </form>
+            ) : (
+              <div style={{ textAlign: "center" }}>
+                <div style={{ 
+                  background: "var(--bg-input)", 
+                  padding: "var(--space-md)", 
+                  borderRadius: "var(--radius-md)",
+                  marginBottom: "var(--space-md)",
+                  wordBreak: "break-all",
+                  fontSize: "var(--font-size-sm)",
+                  color: "var(--accent-primary)",
+                  border: "1px dashed var(--border-accent)"
+                }}>
+                  {shareUrl}
+                </div>
+                <div style={{ display: "flex", gap: "var(--space-md)", flexDirection: "column" }}>
+                  <button className="btn btn-primary btn-full" onClick={shareViaWeb}>
+                    <HiOutlineShare /> Share Link
+                  </button>
+                  <button className="btn btn-secondary btn-full" onClick={copyToClipboard}>
+                    {copied ? <HiOutlineCheck className="text-positive" /> : <HiOutlineLink />} 
+                    {copied ? "Copied!" : "Copy Link"}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
