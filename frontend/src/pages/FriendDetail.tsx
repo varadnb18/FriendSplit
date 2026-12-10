@@ -19,6 +19,7 @@ import {
   HiOutlineViewList,
 } from "react-icons/hi";
 import TransactionCalendar from "../components/TransactionCalendar";
+import AiTransactionAgent from "../components/AiTransactionAgent";
 
 interface Transaction {
   _id: string;
@@ -283,6 +284,11 @@ export default function FriendDetailPage() {
           </div>
         </div>
         <div style={{ display: "flex", gap: "var(--space-sm)", flexWrap: "wrap", justifyContent: "flex-end" }}>
+          <AiTransactionAgent
+            contextFriendId={id}
+            contextFriendName={friend?.name}
+            onSuccess={fetchData}
+          />
           <button className="btn btn-secondary" onClick={() => { setShowShareModal(true); setShareUrl(""); }} title="Share Statement">
             <HiOutlineShare /> Share
           </button>

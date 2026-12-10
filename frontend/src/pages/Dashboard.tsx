@@ -9,6 +9,7 @@ import {
   HiOutlineClock,
   HiOutlineExclamation,
 } from "react-icons/hi";
+import AiTransactionAgent from "../components/AiTransactionAgent";
 
 interface FriendData {
   _id: string;
@@ -86,9 +87,12 @@ export default function Dashboard() {
 
   return (
     <div className="main-content">
-      <div className="page-header">
-        <h1>Welcome, {user?.name?.split(" ")[0]}! 👋</h1>
-        <p>Here's your expense overview</p>
+      <div className="flex-between page-header">
+        <div>
+          <h1>Welcome, {user?.name?.split(" ")[0]}! 👋</h1>
+          <p>Here&apos;s your expense overview</p>
+        </div>
+        <AiTransactionAgent onSuccess={fetchFriends} />
       </div>
 
       {/* Summary Cards */}

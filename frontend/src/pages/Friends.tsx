@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import api from "../utils/api";
 import toast from "react-hot-toast";
 import { HiOutlinePlus, HiOutlineTrash, HiOutlineX } from "react-icons/hi";
+import AiTransactionAgent from "../components/AiTransactionAgent";
 
 interface FriendData {
   _id: string;
@@ -94,9 +95,12 @@ export default function Friends() {
           <h1>Friends</h1>
           <p>{friends.length} friend{friends.length !== 1 ? "s" : ""} tracked</p>
         </div>
-        <button className="btn btn-primary" onClick={() => setShowModal(true)} id="add-friend-btn">
-          <HiOutlinePlus /> Add Friend
-        </button>
+        <div className="flex-gap" style={{ flexWrap: "wrap" }}>
+          <AiTransactionAgent onSuccess={fetchFriends} />
+          <button className="btn btn-primary" onClick={() => setShowModal(true)} id="add-friend-btn">
+            <HiOutlinePlus /> Add Friend
+          </button>
+        </div>
       </div>
 
       {friends.length === 0 ? (

@@ -22,6 +22,7 @@ app.use("/api/transactions", require("./routes/transactions"));
 app.use("/api/groups", require("./routes/groups"));
 app.use("/api/expenses", require("./routes/expenses"));
 app.use("/api/share", require("./routes/share"));
+app.use("/api/ai", require("./routes/ai"));
 
 // Test route
 app.get("/", (req, res) => {
