@@ -14,7 +14,11 @@ import {
   HiOutlineShare,
   HiOutlineLink,
   HiOutlineCheck,
+  HiOutlinePencil,
+  HiOutlineCalendar,
+  HiOutlineViewList,
 } from "react-icons/hi";
+import TransactionCalendar from "../components/TransactionCalendar";
 
 interface Transaction {
   _id: string;
@@ -36,29 +40,39 @@ interface Summary {
   netBalance: number;
 }
 
+const getLocalDateStr = (d: Date = new Date()) => {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
 export default function FriendDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const todayStr = getLocalDateStr();
 
   const [friend, setFriend] = useState<FriendDetail | null>(null);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [summary, setSummary] = useState<Summary>({ totalGiven: 0, totalReceived: 0, netBalance: 0 });
   const [loading, setLoading] = useState(true);
+  const [historyView, setHistoryView] = useState<"timeline" | "calendar">("timeline");
 
   // Modal state
   const [showModal, setShowModal] = useState(false);
+  const [editingTransactionId, setEditingTransactionId] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [type, setType] = useState<"given" | "received">("given");
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => getLocalDateStr());
   const [note, setNote] = useState("");
   const [adding, setAdding] = useState(false);
 
   // Share Modal state
   const [showShareModal, setShowShareModal] = useState(false);
-  const [shareStartDate, setShareStartDate] = useState(
-    new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  const [shareStartDate, setShareStartDate] = useState(() =>
+    getLocalDateStr(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000))
   );
-  const [shareEndDate, setShareEndDate] = useState(new Date().toISOString().slice(0, 10));
+  const [shareEndDate, setShareEndDate] = useState(() => getLocalDateStr());
   const [generatingLink, setGeneratingLink] = useState(false);
   const [shareUrl, setShareUrl] = useState("");
   const [copied, setCopied] = useState(false);
@@ -81,7 +95,25 @@ export default function FriendDetailPage() {
     }
   };
 
-  const handleAddTransaction = async (e: React.FormEvent) => {
+  const openAddModal = (initialDate?: string) => {
+    setEditingTransactionId(null);
+    setAmount("");
+    setType("given");
+    setDate(initialDate || getLocalDateStr());
+    setNote("");
+    setShowModal(true);
+  };
+
+  const openEditModal = (t: Transaction) => {
+    setEditingTransactionId(t._id);
+    setAmount(String(t.amount));
+    setType(t.type);
+    setDate(getLocalDateStr(new Date(t.date)));
+    setNote(t.note || "");
+    setShowModal(true);
+  };
+
+  const handleSaveTransaction = async (e: React.FormEvent) => {
     e.preventDefault();
 
     const numAmount = parseFloat(amount);
@@ -90,22 +122,38 @@ export default function FriendDetailPage() {
       return;
     }
 
+    if (date && date > todayStr) {
+      toast.error("Future dates are not allowed");
+      return;
+    }
+
     setAdding(true);
     try {
-      await api.post("/transactions", {
-        friendId: id,
-        amount: numAmount,
-        type,
-        date,
-        note,
-      });
-      toast.success("Transaction added! ✅");
+      if (editingTransactionId) {
+        await api.put(`/transactions/${editingTransactionId}`, {
+          amount: numAmount,
+          type,
+          date,
+          note,
+        });
+        toast.success("Transaction updated! ✅");
+      } else {
+        await api.post("/transactions", {
+          friendId: id,
+          amount: numAmount,
+          type,
+          date,
+          note,
+        });
+        toast.success("Transaction added! ✅");
+      }
       setAmount("");
       setNote("");
+      setEditingTransactionId(null);
       setShowModal(false);
       fetchData();
     } catch (err: any) {
-      toast.error(err.response?.data?.message || "Failed to add");
+      toast.error(err.response?.data?.message || "Failed to save");
     } finally {
       setAdding(false);
     }
@@ -134,6 +182,15 @@ export default function FriendDetailPage() {
 
   const handleGenerateShareLink = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (shareStartDate > todayStr || shareEndDate > todayStr) {
+      toast.error("Future dates are not allowed");
+      return;
+    }
+    if (shareStartDate > shareEndDate) {
+      toast.error("From date cannot be after To date");
+      return;
+    }
+
     setGeneratingLink(true);
     try {
       const res = await api.post("/share/generate", {
@@ -229,7 +286,7 @@ export default function FriendDetailPage() {
           <button className="btn btn-secondary" onClick={() => { setShowShareModal(true); setShareUrl(""); }} title="Share Statement">
             <HiOutlineShare /> Share
           </button>
-          <button className="btn btn-primary" onClick={() => setShowModal(true)} id="add-transaction-btn">
+          <button className="btn btn-primary" onClick={() => openAddModal()} id="add-transaction-btn">
             <HiOutlinePlus /> Add
           </button>
         </div>
@@ -299,16 +356,54 @@ export default function FriendDetailPage() {
       )}
 
       {/* Transaction History */}
-      <h2 style={{ fontSize: "var(--font-size-lg)", fontWeight: 700, marginBottom: "var(--space-md)" }}>
-        Transaction History
-      </h2>
+      <div className="flex-between" style={{ marginBottom: "var(--space-md)" }}>
+        <h2 style={{ fontSize: "var(--font-size-lg)", fontWeight: 700 }}>
+          Transaction History
+        </h2>
+        <div
+          style={{
+            display: "inline-flex",
+            gap: "4px",
+            background: "var(--bg-input)",
+            borderRadius: "var(--radius-md)",
+            padding: "4px",
+            border: "1px solid var(--border-color)",
+          }}
+        >
+          <button
+            type="button"
+            className={`btn btn-sm ${historyView === "timeline" ? "btn-primary" : ""}`}
+            onClick={() => setHistoryView("timeline")}
+            id="view-timeline-btn"
+          >
+            <HiOutlineViewList size={15} /> Timeline
+          </button>
+          <button
+            type="button"
+            className={`btn btn-sm ${historyView === "calendar" ? "btn-primary" : ""}`}
+            onClick={() => setHistoryView("calendar")}
+            id="view-calendar-btn"
+          >
+            <HiOutlineCalendar size={15} /> Calendar
+          </button>
+        </div>
+      </div>
 
-      {transactions.length === 0 ? (
+      {historyView === "calendar" ? (
+        <TransactionCalendar
+          transactions={transactions}
+          todayStr={todayStr}
+          onAddForDate={(d) => openAddModal(d)}
+          onEdit={openEditModal}
+          onDelete={handleDelete}
+          onToggleSettle={handleSettle}
+        />
+      ) : transactions.length === 0 ? (
         <div className="empty-state">
           <div className="icon">💸</div>
           <h3>No transactions yet</h3>
           <p>Start by adding your first transaction</p>
-          <button className="btn btn-primary" onClick={() => setShowModal(true)}>
+          <button className="btn btn-primary" onClick={() => openAddModal()}>
             <HiOutlinePlus /> Add Transaction
           </button>
         </div>
@@ -348,9 +443,20 @@ export default function FriendDetailPage() {
                   {t.settled ? "Mark Unsettled" : "Mark Settled"}
                 </button>
                 <button
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => openEditModal(t)}
+                  style={{ fontSize: "11px" }}
+                  title="Edit Transaction"
+                  aria-label="Edit Transaction"
+                >
+                  <HiOutlinePencil size={14} />
+                </button>
+                <button
                   className="btn btn-danger btn-sm"
                   onClick={() => handleDelete(t._id)}
                   style={{ fontSize: "11px" }}
+                  title="Delete Transaction"
+                  aria-label="Delete Transaction"
                 >
                   <HiOutlineTrash size={14} />
                 </button>
@@ -360,17 +466,17 @@ export default function FriendDetailPage() {
         </div>
       )}
 
-      {/* Add Transaction Modal */}
+      {/* Add / Edit Transaction Modal */}
       {showModal && (
         <div className="modal-overlay" onClick={() => setShowModal(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h2>Add Transaction</h2>
+              <h2>{editingTransactionId ? "Edit Transaction" : "Add Transaction"}</h2>
               <button className="modal-close" onClick={() => setShowModal(false)}>
                 <HiOutlineX size={20} />
               </button>
             </div>
-            <form onSubmit={handleAddTransaction}>
+            <form onSubmit={handleSaveTransaction}>
               <div className="form-group">
                 <label className="form-label">Amount (₹)</label>
                 <input
@@ -414,6 +520,7 @@ export default function FriendDetailPage() {
                   type="date"
                   className="form-input"
                   value={date}
+                  max={todayStr}
                   onChange={(e) => setDate(e.target.value)}
                   id="transaction-date"
                 />
@@ -437,7 +544,13 @@ export default function FriendDetailPage() {
                 disabled={adding}
                 id="submit-transaction"
               >
-                {adding ? "Adding..." : "Add Transaction"}
+                {adding
+                  ? editingTransactionId
+                    ? "Updating..."
+                    : "Adding..."
+                  : editingTransactionId
+                  ? "Save Changes"
+                  : "Add Transaction"}
               </button>
             </form>
           </div>
@@ -467,6 +580,7 @@ export default function FriendDetailPage() {
                       type="date"
                       className="form-input"
                       value={shareStartDate}
+                      max={shareEndDate && shareEndDate < todayStr ? shareEndDate : todayStr}
                       onChange={(e) => setShareStartDate(e.target.value)}
                       required
                     />
@@ -477,6 +591,8 @@ export default function FriendDetailPage() {
                       type="date"
                       className="form-input"
                       value={shareEndDate}
+                      min={shareStartDate}
+                      max={todayStr}
                       onChange={(e) => setShareEndDate(e.target.value)}
                       required
                     />

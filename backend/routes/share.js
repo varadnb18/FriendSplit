@@ -5,6 +5,7 @@ const Transaction = require("../models/Transaction");
 const Friend = require("../models/Friend");
 const User = require("../models/User");
 const auth = require("../middleware/auth");
+const { isFutureDate } = require("../utils/validateDate");
 
 const router = express.Router();
 
@@ -21,6 +22,15 @@ router.post("/generate", auth, async (req, res) => {
 
     if (!startDate || !endDate) {
       return res.status(400).json({ message: "Start date and end date are required" });
+    }
+
+    const startCheck = isFutureDate(startDate);
+    const endCheck = isFutureDate(endDate);
+    if (!startCheck.valid || !endCheck.valid) {
+      return res.status(400).json({ message: startCheck.error || endCheck.error });
+    }
+    if (startCheck.parsed > endCheck.parsed) {
+      return res.status(400).json({ message: "From date cannot be after To date" });
     }
 
     // Generate a secure random token

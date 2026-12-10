@@ -2,6 +2,7 @@ const express = require("express");
 const Transaction = require("../models/Transaction");
 const Friend = require("../models/Friend");
 const auth = require("../middleware/auth");
+const { isFutureDate } = require("../utils/validateDate");
 
 const router = express.Router();
 
@@ -25,6 +26,11 @@ router.post("/", async (req, res) => {
 
     if (!["given", "received"].includes(type)) {
       return res.status(400).json({ message: "Type must be 'given' or 'received'" });
+    }
+
+    const dateCheck = isFutureDate(date);
+    if (!dateCheck.valid) {
+      return res.status(400).json({ message: dateCheck.error });
     }
 
     const transaction = await Transaction.create({
@@ -93,6 +99,42 @@ router.patch("/:id/settle", async (req, res) => {
     transaction.settled = !transaction.settled;
     await transaction.save();
 
+    res.json(transaction);
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
+});
+
+// PUT /api/transactions/:id — Edit a transaction
+router.put("/:id", async (req, res) => {
+  try {
+    const transaction = await Transaction.findOne({ _id: req.params.id, userId: req.user.id });
+    if (!transaction) {
+      return res.status(404).json({ message: "Transaction not found" });
+    }
+
+    const { amount, type, date, note } = req.body;
+    const numAmount = Number(amount);
+
+    if (!Number.isFinite(numAmount) || numAmount <= 0) {
+      return res.status(400).json({ message: "Amount must be greater than 0" });
+    }
+
+    if (!["given", "received"].includes(type)) {
+      return res.status(400).json({ message: "Type must be 'given' or 'received'" });
+    }
+
+    const dateCheck = isFutureDate(date);
+    if (!dateCheck.valid) {
+      return res.status(400).json({ message: dateCheck.error });
+    }
+
+    transaction.amount = Math.round(numAmount * 100) / 100;
+    transaction.type = type;
+    if (date) transaction.date = date;
+    transaction.note = note !== undefined ? String(note) : transaction.note;
+
+    await transaction.save();
     res.json(transaction);
   } catch (error) {
     res.status(500).json({ message: "Server error", error: error.message });

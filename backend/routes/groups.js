@@ -107,4 +107,67 @@ router.get("/:id", async (req, res) => {
   }
 });
 
+// POST /api/groups/:id/members — Add member(s) to an existing group
+router.post("/:id/members", async (req, res) => {
+  try {
+    const group = await Group.findById(req.params.id);
+    if (!group) {
+      return res.status(404).json({ message: "Group not found" });
+    }
+
+    const isMember = group.members.some((m) => m.toString() === req.user.id);
+    if (!isMember) {
+      return res.status(403).json({ message: "You are not a member of this group" });
+    }
+
+    // Accept either `email` (string) or `memberEmails` (array or comma-separated string)
+    let rawEmails = [];
+    if (Array.isArray(req.body.memberEmails)) {
+      rawEmails = req.body.memberEmails;
+    } else if (typeof req.body.memberEmails === "string") {
+      rawEmails = req.body.memberEmails.split(",");
+    } else if (typeof req.body.email === "string") {
+      rawEmails = [req.body.email];
+    }
+
+    const emails = [...new Set(rawEmails.map((e) => String(e).trim().toLowerCase()).filter(Boolean))];
+    if (emails.length === 0) {
+      return res.status(400).json({ message: "Please provide at least one member email" });
+    }
+
+    const existingMemberIds = new Set(group.members.map((m) => m.toString()));
+    const newMemberIds = [];
+
+    for (const email of emails) {
+      const user = await User.findOne({ email });
+      if (!user) {
+        return res.status(400).json({ message: `No user found with email: ${email}` });
+      }
+      if (!existingMemberIds.has(user._id.toString())) {
+        existingMemberIds.add(user._id.toString());
+        newMemberIds.push(user._id);
+      }
+    }
+
+    if (newMemberIds.length === 0) {
+      return res.status(400).json({
+        message: emails.length === 1
+          ? "User is already a member of this group"
+          : "All specified users are already members of this group",
+      });
+    }
+
+    group.members.push(...newMemberIds);
+    await group.save();
+
+    const populatedGroup = await Group.findById(group._id)
+      .populate("members", "name email")
+      .populate("createdBy", "name email");
+
+    res.json(populatedGroup);
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
+});
+
 module.exports = router;
