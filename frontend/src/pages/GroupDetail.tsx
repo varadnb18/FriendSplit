@@ -12,7 +12,11 @@ import {
   HiOutlineUserAdd,
   HiOutlinePencil,
   HiOutlineTrash,
+  HiOutlineCalendar,
+  HiOutlineViewList,
 } from "react-icons/hi";
+import GroupExpenseCalendar from "../components/GroupExpenseCalendar";
+import { toLocalDateStr } from "../utils/date";
 
 interface Member {
   _id: string;
@@ -52,6 +56,7 @@ export default function GroupDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const todayStr = toLocalDateStr();
 
   const [group, setGroup] = useState<{ _id: string; name: string; members: Member[] } | null>(null);
   const [expenses, setExpenses] = useState<Expense[]>([]);
@@ -65,6 +70,7 @@ export default function GroupDetail() {
   const [expAmount, setExpAmount] = useState("");
   const [expDesc, setExpDesc] = useState("");
   const [expPaidBy, setExpPaidBy] = useState("");
+  const [expDate, setExpDate] = useState(() => toLocalDateStr());
   const [expSplitType, setExpSplitType] = useState<"equal" | "custom">("equal");
   const [customSplits, setCustomSplits] = useState<Record<string, string>>({});
   const [savingExpense, setSavingExpense] = useState(false);
@@ -74,8 +80,9 @@ export default function GroupDetail() {
   const [newMemberEmails, setNewMemberEmails] = useState("");
   const [addingMember, setAddingMember] = useState(false);
 
-  // Tab state
+  // Tab & view state
   const [activeTab, setActiveTab] = useState<"expenses" | "debts">("expenses");
+  const [expenseView, setExpenseView] = useState<"list" | "calendar">("list");
 
   useEffect(() => {
     fetchGroupDetail();
@@ -105,10 +112,11 @@ export default function GroupDetail() {
     }
   };
 
-  const openAddExpenseModal = () => {
+  const openAddExpenseModal = (initialDate?: string) => {
     setEditingExpenseId(null);
     setExpDesc("");
     setExpAmount("");
+    setExpDate(initialDate || toLocalDateStr());
     setExpSplitType("equal");
     setExpPaidBy(user?.id || group?.members[0]?._id || "");
     setCustomSplits({});
@@ -120,6 +128,7 @@ export default function GroupDetail() {
     setExpDesc(expense.description);
     setExpAmount(String(expense.amount));
     setExpPaidBy(expense.paidBy?._id || user?.id || "");
+    setExpDate(toLocalDateStr(new Date(expense.date)));
     const splitType = expense.splitType === "custom" ? "custom" : "equal";
     setExpSplitType(splitType);
 
@@ -167,6 +176,10 @@ export default function GroupDetail() {
       toast.error("Enter a description");
       return;
     }
+    if (expDate && expDate > todayStr) {
+      toast.error("Future dates are not allowed");
+      return;
+    }
 
     let splitsPayload: { userId: string; amount: number }[] | undefined;
 
@@ -208,6 +221,7 @@ export default function GroupDetail() {
         description: expDesc.trim(),
         splitType: expSplitType,
         paidBy: expPaidBy || user?.id,
+        date: expDate || todayStr,
         ...(expSplitType === "custom" ? { splits: splitsPayload } : {}),
       };
 
@@ -307,17 +321,18 @@ export default function GroupDetail() {
     <div className="main-content">
       {/* Header */}
       <div className="flex-between" style={{ marginBottom: "var(--space-xl)" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-md)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-md)", minWidth: 0 }}>
           <button className="btn btn-secondary btn-sm" onClick={() => navigate("/groups")}>
             <HiOutlineArrowLeft />
           </button>
-          <div>
+          <div style={{ minWidth: 0 }}>
             <h1 style={{
               fontSize: "var(--font-size-2xl)",
               fontWeight: 800,
               background: "var(--accent-gradient)",
               WebkitBackgroundClip: "text",
               WebkitTextFillColor: "transparent",
+              overflowWrap: "anywhere",
             }}>
               {group?.name}
             </h1>
@@ -326,7 +341,7 @@ export default function GroupDetail() {
             </p>
           </div>
         </div>
-        <button className="btn btn-primary" onClick={openAddExpenseModal} id="add-expense-btn">
+        <button className="btn btn-primary" onClick={() => openAddExpenseModal()} id="add-expense-btn">
           <HiOutlinePlus /> Add Expense
         </button>
       </div>
@@ -412,12 +427,54 @@ export default function GroupDetail() {
       {/* Expenses Tab */}
       {activeTab === "expenses" && (
         <>
-          {expenses.length === 0 ? (
+          <div className="flex-between" style={{ marginBottom: "var(--space-md)" }}>
+            <h2 style={{ fontSize: "var(--font-size-lg)", fontWeight: 700 }}>
+              Expense History
+            </h2>
+            <div
+              style={{
+                display: "inline-flex",
+                gap: "4px",
+                background: "var(--bg-input)",
+                borderRadius: "var(--radius-md)",
+                padding: "4px",
+                border: "1px solid var(--border-color)",
+              }}
+            >
+              <button
+                type="button"
+                className={`btn btn-sm ${expenseView === "list" ? "btn-primary" : ""}`}
+                onClick={() => setExpenseView("list")}
+                id="group-view-list-btn"
+              >
+                <HiOutlineViewList size={15} /> List
+              </button>
+              <button
+                type="button"
+                className={`btn btn-sm ${expenseView === "calendar" ? "btn-primary" : ""}`}
+                onClick={() => setExpenseView("calendar")}
+                id="group-view-calendar-btn"
+              >
+                <HiOutlineCalendar size={15} /> Calendar
+              </button>
+            </div>
+          </div>
+
+          {expenseView === "calendar" ? (
+            <GroupExpenseCalendar
+              expenses={expenses}
+              currentUserId={user?.id}
+              todayStr={todayStr}
+              onAddForDate={(d) => openAddExpenseModal(d)}
+              onEdit={openEditExpenseModal}
+              onDelete={handleDeleteExpense}
+            />
+          ) : expenses.length === 0 ? (
             <div className="empty-state">
               <div className="icon">🧾</div>
               <h3>No expenses yet</h3>
               <p>Add the first expense for this group</p>
-              <button className="btn btn-primary" onClick={openAddExpenseModal}>
+              <button className="btn btn-primary" onClick={() => openAddExpenseModal()}>
                 <HiOutlinePlus /> Add Expense
               </button>
             </div>
@@ -492,6 +549,8 @@ export default function GroupDetail() {
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "space-between",
+                    gap: "var(--space-sm)",
+                    flexWrap: "wrap",
                     padding: "var(--space-md)",
                     background: "var(--bg-card)",
                     borderRadius: "var(--radius-md)",
@@ -589,6 +648,18 @@ export default function GroupDetail() {
               </div>
 
               <div className="form-group">
+                <label className="form-label">Date</label>
+                <input
+                  type="date"
+                  className="form-input"
+                  value={expDate}
+                  max={todayStr}
+                  onChange={(e) => setExpDate(e.target.value)}
+                  id="expense-date"
+                />
+              </div>
+
+              <div className="form-group">
                 <label className="form-label">Paid By</label>
                 <select
                   className="form-select"
@@ -610,7 +681,7 @@ export default function GroupDetail() {
 
               <div className="form-group">
                 <label className="form-label">Split Type</label>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "var(--space-sm)" }}>
+                <div className="modal-two-col">
                   <button
                     type="button"
                     className={`btn ${expSplitType === "equal" ? "btn-primary" : "btn-secondary"}`}
@@ -635,47 +706,29 @@ export default function GroupDetail() {
                   💡 Equal split divides the total among all {group?.members.length} members.
                 </p>
               ) : (
-                <div
-                  style={{
-                    background: "var(--bg-input)",
-                    border: "1px solid var(--border-color)",
-                    borderRadius: "var(--radius-md)",
-                    padding: "var(--space-md)",
-                    marginBottom: "var(--space-md)",
-                  }}
-                >
-                  <div className="flex-between" style={{ marginBottom: "var(--space-sm)" }}>
-                    <span style={{ fontSize: "var(--font-size-xs)", fontWeight: 600, color: "var(--text-secondary)" }}>
+                <div className="custom-split-box">
+                  <div className="custom-split-header">
+                    <span className="custom-split-title">
                       Enter each member&apos;s share
                     </span>
                     <button
                       type="button"
-                      className="btn btn-secondary btn-sm"
+                      className="btn btn-secondary btn-sm custom-split-auto-btn"
                       onClick={handleDistributeEqually}
-                      style={{ padding: "4px 10px", fontSize: "11px" }}
                     >
                       Split Equally
                     </button>
                   </div>
 
-                  <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-sm)" }}>
+                  <div className="custom-split-list">
                     {group?.members.map((member) => (
-                      <div
-                        key={member._id}
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          gap: "var(--space-md)",
-                        }}
-                      >
-                        <span style={{ fontSize: "var(--font-size-sm)", flex: 1 }}>
+                      <div key={member._id} className="custom-split-row">
+                        <span className="custom-split-member">
                           {member._id === user?.id ? `${member.name} (You)` : member.name}
                         </span>
                         <input
                           type="number"
-                          className="form-input"
-                          style={{ width: "120px", padding: "8px 12px", textAlign: "right" }}
+                          className="form-input custom-split-input"
                           placeholder="0.00"
                           min="0"
                           step="0.01"
@@ -691,15 +744,7 @@ export default function GroupDetail() {
                     ))}
                   </div>
 
-                  <div
-                    className="flex-between"
-                    style={{
-                      marginTop: "var(--space-md)",
-                      paddingTop: "var(--space-sm)",
-                      borderTop: "1px solid var(--border-color)",
-                      fontSize: "var(--font-size-xs)",
-                    }}
-                  >
+                  <div className="custom-split-summary">
                     <span style={{ color: "var(--text-secondary)" }}>
                       Assigned: ₹{assignedCustomTotal.toFixed(2)} / ₹{parsedExpAmount.toFixed(2)}
                     </span>

@@ -261,20 +261,21 @@ export default function FriendDetailPage() {
     <div className="main-content">
       {/* Header */}
       <div className="flex-between" style={{ marginBottom: "var(--space-xl)" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-md)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-md)", minWidth: 0 }}>
           <button
             className="btn btn-secondary btn-sm"
             onClick={() => navigate("/friends")}
           >
             <HiOutlineArrowLeft />
           </button>
-          <div>
+          <div style={{ minWidth: 0 }}>
             <h1 style={{
               fontSize: "var(--font-size-2xl)",
               fontWeight: 800,
               background: "var(--accent-gradient)",
               WebkitBackgroundClip: "text",
               WebkitTextFillColor: "transparent",
+              overflowWrap: "anywhere",
             }}>
               {friend?.name}
             </h1>
@@ -500,7 +501,7 @@ export default function FriendDetailPage() {
 
               <div className="form-group">
                 <label className="form-label">Type</label>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "var(--space-sm)" }}>
+                <div className="modal-two-col">
                   <button
                     type="button"
                     className={`btn ${type === "given" ? "btn-primary" : "btn-secondary"}`}
@@ -579,7 +580,7 @@ export default function FriendDetailPage() {
                 <p style={{ marginBottom: "var(--space-md)", color: "var(--text-secondary)", fontSize: "var(--font-size-sm)" }}>
                   Generate a secure, read-only link to share transaction history with {friend?.name}.
                 </p>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "var(--space-md)", marginBottom: "var(--space-md)" }}>
+                <div className="modal-two-col modal-two-col--dates" style={{ marginBottom: "var(--space-md)" }}>
                   <div className="form-group" style={{ marginBottom: 0 }}>
                     <label className="form-label">From Date</label>
                     <input

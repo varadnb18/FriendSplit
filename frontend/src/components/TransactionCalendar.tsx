@@ -6,6 +6,11 @@ import {
   HiOutlinePlus,
   HiOutlineTrash,
 } from "react-icons/hi";
+import {
+  CALENDAR_WEEKDAYS,
+  buildMonthCalendarDays,
+  toLocalDateStr,
+} from "../utils/date";
 
 export interface CalendarTransaction {
   _id: string;
@@ -23,15 +28,6 @@ interface TransactionCalendarProps {
   onEdit: (transaction: CalendarTransaction) => void;
   onDelete: (transactionId: string) => void;
   onToggleSettle: (transactionId: string) => void;
-}
-
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
-function toLocalDateStr(d: Date): string {
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
 }
 
 export default function TransactionCalendar({
@@ -58,33 +54,10 @@ export default function TransactionCalendar({
     return map;
   }, [transactions]);
 
-  // Build 6-row (or 5-row) Monday-first grid for the viewed month
-  const calendarDays = useMemo(() => {
-    const firstOfMonth = new Date(viewYear, viewMonth, 1);
-    const lastOfMonth = new Date(viewYear, viewMonth + 1, 0);
-    const startOffset = (firstOfMonth.getDay() + 6) % 7; // Monday = 0, Sunday = 6
-    const totalDays = lastOfMonth.getDate();
-    const totalCells = Math.ceil((startOffset + totalDays) / 7) * 7;
-
-    const cells: {
-      dateStr: string;
-      dayNum: number;
-      inCurrentMonth: boolean;
-      isFuture: boolean;
-    }[] = [];
-
-    for (let i = 0; i < totalCells; i++) {
-      const cellDate = new Date(viewYear, viewMonth, 1 - startOffset + i);
-      const dateStr = toLocalDateStr(cellDate);
-      cells.push({
-        dateStr,
-        dayNum: cellDate.getDate(),
-        inCurrentMonth: cellDate.getMonth() === viewMonth,
-        isFuture: dateStr > todayStr,
-      });
-    }
-    return cells;
-  }, [viewYear, viewMonth, todayStr]);
+  const calendarDays = useMemo(
+    () => buildMonthCalendarDays(viewYear, viewMonth, todayStr),
+    [viewYear, viewMonth, todayStr]
+  );
 
   // Monthly totals for the header summary
   const monthSummary = useMemo(() => {
@@ -163,7 +136,7 @@ export default function TransactionCalendar({
             </div>
           </div>
 
-          <div className="flex-gap">
+          <div className="calendar-nav">
             <button
               type="button"
               className="btn btn-secondary btn-sm"
@@ -174,7 +147,7 @@ export default function TransactionCalendar({
             </button>
             <button
               type="button"
-              className="btn btn-secondary btn-sm"
+              className="btn btn-secondary btn-sm calendar-nav-today"
               onClick={handleGoToday}
             >
               Today
@@ -195,7 +168,7 @@ export default function TransactionCalendar({
         {/* 7-column Calendar Grid */}
         <div className="calendar-scroll">
           <div className="calendar-grid">
-            {WEEKDAYS.map((day) => (
+            {CALENDAR_WEEKDAYS.map((day) => (
               <div key={day} className="calendar-weekday">
                 {day}
               </div>
@@ -217,18 +190,14 @@ export default function TransactionCalendar({
                   }}
                   className={`calendar-cell ${!cell.inCurrentMonth ? "outside" : ""} ${
                     isToday ? "today" : ""
-                  } ${cell.isFuture ? "future" : ""} ${isSelected ? "selected" : ""}`}
+                  } ${cell.isFuture ? "future" : ""} ${isSelected ? "selected" : ""} ${
+                    dayTxns.length > 0 ? "has-events" : ""
+                  }`}
                 >
                   <div className="calendar-cell-head">
                     <span className="calendar-day-num">{cell.dayNum}</span>
                     {dayTxns.length > 0 && (
-                      <span
-                        style={{
-                          fontSize: "10px",
-                          color: "var(--text-muted)",
-                          fontWeight: 600,
-                        }}
-                      >
+                      <span className="calendar-day-count">
                         {dayTxns.length}
                       </span>
                     )}
@@ -248,7 +217,10 @@ export default function TransactionCalendar({
                       </div>
                     ))}
                     {extraCount > 0 && (
-                      <div className="calendar-more">+{extraCount} more</div>
+                      <div className="calendar-more">
+                        +{extraCount}
+                        <span className="calendar-more-label"> more</span>
+                      </div>
                     )}
                   </div>
                 </button>
@@ -289,8 +261,8 @@ export default function TransactionCalendar({
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-sm)" }}>
             {selectedTransactions.map((t) => (
               <div key={t._id} className="calendar-day-item">
-                <div>
-                  <div className="flex-gap">
+                <div className="calendar-day-item-info">
+                  <div className="calendar-day-item-actions">
                     <span
                       style={{
                         fontWeight: 700,
@@ -320,7 +292,7 @@ export default function TransactionCalendar({
                   )}
                 </div>
 
-                <div className="flex-gap">
+                <div className="calendar-day-item-actions">
                   <button
                     type="button"
                     className={`btn btn-sm ${t.settled ? "btn-secondary" : "btn-primary"}`}

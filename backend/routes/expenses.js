@@ -2,6 +2,7 @@ const express = require("express");
 const Expense = require("../models/Expense");
 const Group = require("../models/Group");
 const auth = require("../middleware/auth");
+const { isFutureDate } = require("../utils/validateDate");
 
 const router = express.Router();
 
@@ -88,6 +89,11 @@ router.post("/", async (req, res) => {
       return res.status(400).json({ message: "Description is required" });
     }
 
+    const dateCheck = isFutureDate(date);
+    if (!dateCheck.valid) {
+      return res.status(400).json({ message: dateCheck.error });
+    }
+
     // Validate group
     const group = await Group.findById(groupId);
     if (!group) {
@@ -152,6 +158,11 @@ router.put("/:id", async (req, res) => {
 
     if (!description || !String(description).trim()) {
       return res.status(400).json({ message: "Description is required" });
+    }
+
+    const dateCheck = isFutureDate(date);
+    if (!dateCheck.valid) {
+      return res.status(400).json({ message: dateCheck.error });
     }
 
     const payerId = paidBy ? String(paidBy) : expense.paidBy.toString();
